@@ -25,189 +25,316 @@
 
 ---
 
-# TradingAgents: Multi-Agents LLM Financial Trading Framework 
+# TradingAgents v2 - Advanced Multi-Agent LLM Financial Trading Framework
 
-> 🎉 **TradingAgents** officially released! We have received numerous inquiries about the work, and we would like to express our thanks for the enthusiasm in our community.
->
-> So we decided to fully open-source the framework. Looking forward to building impactful projects with you!
+A comprehensive, technically-driven multi-agent trading system designed for price action + technical analysis, aligned across long/mid/short horizons with probability estimates, tight entries, and MT5 execution.
 
-<div align="center">
-<a href="https://www.star-history.com/#TauricResearch/TradingAgents&Date">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=TauricResearch/TradingAgents&type=Date&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=TauricResearch/TradingAgents&type=Date" />
-   <img alt="TradingAgents Star History" src="https://api.star-history.com/svg?repos=TauricResearch/TradingAgents&type=Date" style="width: 80%; height: auto;" />
- </picture>
-</a>
-</div>
+## 🚀 System Overview
 
-<div align="center">
-
-🚀 [TradingAgents](#tradingagents-framework) | ⚡ [Installation & CLI](#installation-and-cli) | 🎬 [Demo](https://www.youtube.com/watch?v=90gr5lwjIho) | 📦 [Package Usage](#tradingagents-package) | 🤝 [Contributing](#contributing) | 📄 [Citation](#citation)
-
-</div>
-
-## TradingAgents Framework
-
-TradingAgents is a multi-agent trading framework that mirrors the dynamics of real-world trading firms. By deploying specialized LLM-powered agents: from fundamental analysts, sentiment experts, and technical analysts, to trader, risk management team, the platform collaboratively evaluates market conditions and informs trading decisions. Moreover, these agents engage in dynamic discussions to pinpoint the optimal strategy.
-
-<p align="center">
-  <img src="assets/schema.png" style="width: 100%; height: auto;">
-</p>
-
-> TradingAgents framework is designed for research purposes. Trading performance may vary based on many factors, including the chosen backbone language models, model temperature, trading periods, the quality of data, and other non-deterministic factors. [It is not intended as financial, investment, or trading advice.](https://tauric.ai/disclaimer/)
-
-Our framework decomposes complex trading tasks into specialized roles. This ensures the system achieves a robust, scalable approach to market analysis and decision-making.
-
-### Analyst Team
-- Fundamentals Analyst: Evaluates company financials and performance metrics, identifying intrinsic values and potential red flags.
-- Sentiment Analyst: Analyzes social media and public sentiment using sentiment scoring algorithms to gauge short-term market mood.
-- News Analyst: Monitors global news and macroeconomic indicators, interpreting the impact of events on market conditions.
-- Technical Analyst: Utilizes technical indicators (like MACD and RSI) to detect trading patterns and forecast price movements.
-
-<p align="center">
-  <img src="assets/analyst.png" width="100%" style="display: inline-block; margin: 0 2%;">
-</p>
-
-### Researcher Team
-- Comprises both bullish and bearish researchers who critically assess the insights provided by the Analyst Team. Through structured debates, they balance potential gains against inherent risks.
-
-<p align="center">
-  <img src="assets/researcher.png" width="70%" style="display: inline-block; margin: 0 2%;">
-</p>
-
-### Trader Agent
-- Composes reports from the analysts and researchers to make informed trading decisions. It determines the timing and magnitude of trades based on comprehensive market insights.
-
-<p align="center">
-  <img src="assets/trader.png" width="70%" style="display: inline-block; margin: 0 2%;">
-</p>
-
-### Risk Management and Portfolio Manager
-- Continuously evaluates portfolio risk by assessing market volatility, liquidity, and other risk factors. The risk management team evaluates and adjusts trading strategies, providing assessment reports to the Portfolio Manager for final decision.
-- The Portfolio Manager approves/rejects the transaction proposal. If approved, the order will be sent to the simulated exchange and executed.
-
-<p align="center">
-  <img src="assets/risk.png" width="70%" style="display: inline-block; margin: 0 2%;">
-</p>
-
-## Installation and CLI
-
-### Installation
-
-Clone TradingAgents:
-```bash
-git clone https://github.com/TauricResearch/TradingAgents.git
-cd TradingAgents
+### Architecture
+```
+Data Layer → Signal Agents → Timeframe Fusion → Decision Engine → Risk Manager → MT5 Executor
+    ↓              ↓              ↓              ↓              ↓           ↓
+Market Data   Parallel Agents  Multi-TF      Trade Recipe   Portfolio   Order Mgmt
++ Features    + Indicators    Alignment     + Probability   Limits      + Monitoring
 ```
 
-Create a virtual environment in any of your favorite environment managers:
-```bash
-conda create -n tradingagents python=3.13
-conda activate tradingagents
+### Core Components
+
+1. **Data Layer**: Market data loader (multi-timeframe bars), features/indicators, index & breadth feeds
+2. **Signal Agents**: 7 specialized agents running in parallel
+3. **Timeframe Fusion**: Combines signals across Long (W/D), Mid (4H/1H), Short (15m/5m)
+4. **Decision Engine**: Gates on alignment, sizes risk, proposes entry/stop/targets
+5. **Risk Manager**: Portfolio & leverage limits, news blackout, slippage cushions
+6. **MT5 Executor**: Orders, bracket management, trailing, partials
+7. **Monitor/Logger**: PnL, slippage, rule breaks, attribution
+
+## 🧠 Signal Agents
+
+### A) Regime Agent
+- **Goal**: Identify trending vs choppy + volatility state
+- **Features**: ADX(14), RVI, Hurst exponent, ATR/price, realized vol, VWAP distance
+- **Output**: trendiness (0..1), vol_state (low/normal/high)
+
+### B) Trend Agent (Structure-First)
+- **Goal**: Direction via market structure + filtered MAs
+- **Features**: HH/HL or LH/LL detection, EMA ribbon (20/50/200), slope & stack
+- **Signal**: Directional score from structure + MA alignment
+
+### C) Momentum Agent
+- **Goal**: Confirm impulse in direction of trend; avoid exhausted moves
+- **Features**: RSI(14/4) regime logic, MACD histogram delta, ROC(10), %B/Bollinger
+- **Signal**: + if impulse with room to run, − if late stage
+
+### D) Mean-Reversion Guard
+- **Goal**: Block chasing extended moves
+- **Features**: Z-score vs 20-day mean, distance from 20EMA/VWAP, Keltner position
+- **Signal**: Negative when extension > k·ATR
+
+### E) Volatility Agent
+- **Goal**: Make entries that respect risk
+- **Features**: ATR(14) & intraday realized vol, spread & book depth
+- **Signal**: Minimum stop distance, expected slippage risk score
+
+### F) Breadth/Index Agent
+- **Goal**: Align with market/sector wind
+- **Features**: Index trend, advance/decline, % above 50/200EMA, sector ETF direction
+- **Signal**: Penalize longs if index down across long+mid TFs
+
+### G) Pattern Agent
+- **Goal**: Price patterns that improve timing
+- **Features**: Breakout bases, flags, pullback to 20EMA, failed-break traps
+- **Signal**: Binary/graded pattern quality + entry recipe
+
+## 🔄 Alignment Logic
+
+### Per-Timeframe Aggregation
+```python
+dir_t = weighted_avg(agent.dir_score * agent.conf)
+conf_t = mean(agent.conf) * regime.trendiness
 ```
 
-Install dependencies:
-```bash
-pip install -r requirements.txt
+### Directional Agreement Gate
+- **Go-Long**: `dir_long > +0.4`, `dir_mid > +0.3`, `dir_short > +0.2`, `breadth ≥ 0`
+- **Go-Short**: Analogous conditions
+- **Blocked by**: Mean-Reversion Guard if `dir_score < -0.5`
+
+### Probability Estimation
+- Rolling performance tables per entry recipe
+- Beta-Binomial priors: `p ~ Beta(a,b)` updated with wins/losses
+- Final `win_prob = E[p] * conf_factors * regime * breadth`
+- Trade only if `win_prob ≥ p_min` and expected value positive
+
+## 📊 Entry, Stop, Targets
+
+### Entry Strategy
+- **Trigger**: Break of pullback high/low, inside-bar break + buffer, retest & go
+- **Micro-structure**: Focus on 5-15m timeframe for precision
+
+### Position Sizing
+```python
+risk_per_trade = min(base_risk_pct * equity, daily_var_cap_remaining, volatility_cap)
+qty = floor(risk_per_trade / stop_distance_price)
 ```
 
-### Required APIs
+### Profit Taking
+- **Scale-out**: 50% at +1R, trail rest with ATR(14) or last swing
+- **Two-target**: T1 at 1R, T2 at 2-3R; move stop to BE at 1R
+- **Time stop**: Exit if no follow-through after N bars
 
-You will also need the FinnHub API for financial data. All of our code is implemented with the free tier.
+### Leverage Rules
+- Hard caps on per-symbol exposure, sector exposure, aggregate margin
+- Lockout after max_daily_drawdown hit
+
+## 🏗️ Installation & Setup
+
+### Prerequisites
+- Python 3.10+
+- MetaTrader 5 terminal running & logged in
+- Redis (optional, for caching)
+
+### Install Dependencies
 ```bash
-export FINNHUB_API_KEY=$YOUR_FINNHUB_API_KEY
+# Create virtual environment
+python -m venv tradingagents_env
+source tradingagents_env/bin/activate  # Linux/Mac
+# or
+tradingagents_env\Scripts\activate     # Windows
+
+# Install package
+pip install -e .
+
+# Install optional dependencies
+pip install -e ".[dev,backtest]"
 ```
 
-You will need the OpenAI API for all the agents.
-```bash
-export OPENAI_API_KEY=$YOUR_OPENAI_API_KEY
+### Configuration
+1. Copy `config.yaml` to your working directory
+2. Modify settings according to your risk tolerance and trading style
+3. Ensure MT5 is running and logged in
+4. Set environment variables if needed (see `.env.example`)
+
+## 🚀 Quick Start
+
+### Basic Usage
+```python
+from tradingagents_v2 import TradingGraph, AgentRegistry
+from tradingagents_v2.agents import RegimeAgent, TrendAgent
+from tradingagents_v2.config import TradingConfig
+
+# Load configuration
+config = TradingConfig()
+
+# Create agent registry
+registry = AgentRegistry()
+registry.register(RegimeAgent())
+registry.register(TrendAgent())
+
+# Create trading graph
+graph = TradingGraph(registry, config)
+
+# Run analysis
+result = await graph.run("NASDAQ:NVDA", features, portfolio_state)
 ```
 
 ### CLI Usage
-
-You can also try out the CLI directly by running:
 ```bash
-python -m cli.main
+# Run trading analysis
+tradingagents analyze --symbol NASDAQ:NVDA --config config.yaml
+
+# Run backtest
+tradingagents backtest --config config.yaml --start-date 2024-01-01
+
+# Monitor portfolio
+tradingagents monitor --config config.yaml
 ```
-You will see a screen where you can select your desired tickers, date, LLMs, research depth, etc.
 
-<p align="center">
-  <img src="assets/cli/cli_init.png" width="100%" style="display: inline-block; margin: 0 2%;">
-</p>
+## 📈 Backtesting
 
-An interface will appear showing results as they load, letting you track the agent's progress as it runs.
+The same agent graph runs in backtesting mode:
+- Swap `LiveDataLoader` → `HistoricalDataLoader`
+- Identical node sequence and decision logic
+- Record: Expectancy (R), Hit-rate, Avg hold time, Max DD, Sharpe, Ulcer index
+- Save per-recipe stats for calibration
 
-<p align="center">
-  <img src="assets/cli/cli_news.png" width="100%" style="display: inline-block; margin: 0 2%;">
-</p>
+## 🔧 Configuration
 
-<p align="center">
-  <img src="assets/cli/cli_transaction.png" width="100%" style="display: inline-block; margin: 0 2%;">
-</p>
+### Key Settings
+```yaml
+# Risk Management
+risk:
+  base_risk_pct: 0.25          # % equity per trade
+  max_daily_drawdown_pct: 2.0  # Circuit breaker
+  max_concurrent_trades: 3     # Position limit
 
-## TradingAgents Package
+# Execution
+execution:
+  slippage_bp: 2               # Slippage tolerance
+  use_bracket_orders: true     # Entry + exit orders
+  partial_take_profits: true   # Scale out
 
-### Implementation Details
+# Agents
+agents:
+  enabled_agents:               # Which agents to use
+    - "RegimeAgent"
+    - "TrendAgent"
+  agent_weights:                # Agent importance
+    RegimeAgent: 1.2
+```
 
-We built TradingAgents with LangGraph to ensure flexibility and modularity. We utilize `o1-preview` and `gpt-4o` as our deep thinking and fast thinking LLMs for our experiments. However, for testing purposes, we recommend you use `o4-mini` and `gpt-4.1-mini` to save on costs as our framework makes **lots of** API calls.
+## 🛡️ Risk Management
 
-### Python Usage
+### Portfolio Limits
+- **Daily Drawdown**: Circuit breaker at configurable threshold
+- **Concurrent Trades**: Maximum open positions
+- **Leverage Caps**: Per-symbol and portfolio limits
+- **News Blackout**: Avoid trading during scheduled events
 
-To use TradingAgents inside your code, you can import the `tradingagents` module and initialize a `TradingAgentsGraph()` object. The `.propagate()` function will return a decision. You can run `main.py`, here's also a quick example:
+### Trade-Level Risk
+- **Stop Distance**: Minimum ATR-based, maximum risk-based
+- **Position Size**: Fixed-fraction risk model
+- **Slippage Protection**: Spread guards and tick age checks
 
+## 📊 Monitoring & Attribution
+
+### Performance Metrics
+- **Trade Attribution**: Which signals contributed to success/failure
+- **Recipe Performance**: Win rate, expectancy per entry type
+- **Agent Performance**: Individual agent accuracy and contribution
+- **Risk Metrics**: VaR, max drawdown, Sharpe ratio
+
+### Real-Time Monitoring
+- Portfolio P&L and risk exposure
+- Open positions and order status
+- Agent signal alignment
+- Market regime changes
+
+## 🔌 MT5 Integration
+
+### Features
+- **Bracket Orders**: Entry + stop loss + take profit in single request
+- **Order Management**: Modify stops, close positions, partial fills
+- **Account Info**: Balance, equity, margin, leverage
+- **Symbol Data**: Real-time prices, spreads, volume
+
+### Setup
+1. Install MetaTrader 5 terminal
+2. Log into your trading account
+3. Ensure symbols are visible in Market Watch
+4. Set magic number in config for order identification
+
+## 🧪 Development
+
+### Adding New Agents
 ```python
-from tradingagents.graph.trading_graph import TradingAgentsGraph
-from tradingagents.default_config import DEFAULT_CONFIG
+from tradingagents_v2.core.agent_base import BaseAgent
 
-ta = TradingAgentsGraph(debug=True, config=DEFAULT_CONFIG.copy())
-
-# forward propagate
-_, decision = ta.propagate("NVDA", "2024-05-10")
-print(decision)
+class CustomAgent(BaseAgent):
+    name = "CustomAgent"
+    timeframe = Timeframe.MID
+    
+    async def analyze(self, features, context=None):
+        # Your analysis logic here
+        return AgentOutput(...)
 ```
 
-You can also adjust the default configuration to set your own choice of LLMs, debate rounds, etc.
-
+### Extending the Graph
 ```python
-from tradingagents.graph.trading_graph import TradingAgentsGraph
-from tradingagents.default_config import DEFAULT_CONFIG
-
-# Create a custom config
-config = DEFAULT_CONFIG.copy()
-config["deep_think_llm"] = "gpt-4.1-nano"  # Use a different model
-config["quick_think_llm"] = "gpt-4.1-nano"  # Use a different model
-config["max_debate_rounds"] = 1  # Increase debate rounds
-config["online_tools"] = True # Use online tools or cached data
-
-# Initialize with custom config
-ta = TradingAgentsGraph(debug=True, config=config)
-
-# forward propagate
-_, decision = ta.propagate("NVDA", "2024-05-10")
-print(decision)
+# Add custom nodes to the trading graph
+workflow.add_node("custom_analysis", self._custom_analysis)
+workflow.add_edge("run_agents", "custom_analysis")
 ```
 
-> For `online_tools`, we recommend enabling them for experimentation, as they provide access to real-time data. The agents' offline tools rely on cached data from our **Tauric TradingDB**, a curated dataset we use for backtesting. We're currently in the process of refining this dataset, and we plan to release it soon alongside our upcoming projects. Stay tuned!
+### Testing
+```bash
+# Run tests
+pytest
 
-You can view the full list of configurations in `tradingagents/default_config.py`.
+# Run with coverage
+pytest --cov=tradingagents_v2
 
-## Contributing
-
-We welcome contributions from the community! Whether it's fixing a bug, improving documentation, or suggesting a new feature, your input helps make this project better. If you are interested in this line of research, please consider joining our open-source financial AI research community [Tauric Research](https://tauric.ai/).
-
-## Citation
-
-Please reference our work if you find *TradingAgents* provides you with some help :)
-
+# Run specific test
+pytest tests/test_agents.py::test_regime_agent
 ```
-@misc{xiao2025tradingagentsmultiagentsllmfinancial,
-      title={TradingAgents: Multi-Agents LLM Financial Trading Framework}, 
-      author={Yijia Xiao and Edward Sun and Di Luo and Wei Wang},
-      year={2025},
-      eprint={2412.20138},
-      archivePrefix={arXiv},
-      primaryClass={q-fin.TR},
-      url={https://arxiv.org/abs/2412.20138}, 
-}
-```
+
+## 📚 API Reference
+
+### Core Classes
+- `TradingGraph`: Main orchestrator
+- `BaseAgent`: Agent base class
+- `AgentRegistry`: Agent management
+- `MT5Executor`: Trade execution
+- `TradingConfig`: Configuration management
+
+### Data Types
+- `AgentOutput`: Standard agent response
+- `TimeframeFusion`: Multi-timeframe signals
+- `TradeRecipe`: Entry conditions and probability
+- `TradePlan`: Complete execution plan
+
+## 🤝 Contributing
+
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Add tests
+5. Submit a pull request
+
+## 📄 License
+
+Apache License 2.0 - see LICENSE file for details.
+
+## ⚠️ Disclaimer
+
+This software is for educational and research purposes. Trading involves substantial risk of loss and is not suitable for all investors. Past performance does not guarantee future results.
+
+## 🆘 Support
+
+- **Issues**: GitHub Issues
+- **Documentation**: [Wiki](https://github.com/TauricResearch/TradingAgents/wiki)
+- **Discussions**: GitHub Discussions
+- **Email**: yijia.xiao@cs.ucla.edu
+
+---
+
+**TradingAgents v2** - Where AI meets Technical Analysis for Systematic Trading Excellence.
