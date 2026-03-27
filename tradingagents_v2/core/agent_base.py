@@ -18,6 +18,8 @@ class BaseAgent(ABC, BaseModel):
     timeframe: Timeframe
     enabled: bool = True
     weight: float = 1.0
+    logger: Any = None
+
     
     class Config:
         arbitrary_types_allowed = True
